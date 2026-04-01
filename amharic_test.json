@@ -1,0 +1,118 @@
+﻿{
+    "success":  true,
+    "data":  {
+                 "type":  "request",
+                 "action":  "show_services",
+                 "category":  "Spa \u0026 Wellness",
+                 "urgency":  "Low",
+                 "department":  "Spa \u0026 Wellness",
+                 "summary":  "Guest inquiring about available spa services.",
+                 "response":  "á°áá! áá° á©áªáá± áªáá­áµ á¥á áµá á¥áá³á á á°á\u0085á áá¡á¢ á¨á¥áá á¨á\u0085áá¦áµ áµá á ááááá¶á½ ááá¨áµ á áá»áá½á á°áµ á¥áááá¢ á¥á£á­áá á¨áááááµá á áááááµ á­áá¨á¡á¤ á¥áá áá¥á­áµá áá­á¥ á¨áááá á¨á¤áááµ á°áá­á® ááááááµ ááá ááá¢",
+                 "service_name":  null,
+                 "booking_time":  null
+             },
+    "record":  null,
+    "menuItems":  null,
+    "servicesList":  [
+                         {
+                             "id":  "5c68eeb3-f811-4dff-8999-6d618e413bb8",
+                             "name":  "Guided Nature Walk",
+                             "description":  "Explore the surrounding flora and fauna",
+                             "price":  800,
+                             "category":  "Activity",
+                             "duration_minutes":  90,
+                             "available":  true,
+                             "created_at":  "2026-03-31T22:07:15.309756+00:00"
+                         },
+                         {
+                             "id":  "2d991da5-bec3-469b-aeab-eb5a196b60a5",
+                             "name":  "Horseback Riding",
+                             "description":  "Scenic trail ride around the resort grounds",
+                             "price":  1200,
+                             "category":  "Activity",
+                             "duration_minutes":  60,
+                             "available":  true,
+                             "created_at":  "2026-03-31T22:07:15.309756+00:00"
+                         },
+                         {
+                             "id":  "2658adc1-1701-413a-87f3-6295ff3aaa8f",
+                             "name":  "Gym Access (Day Pass)",
+                             "description":  "Full access to resort fitness center",
+                             "price":  400,
+                             "category":  "Fitness",
+                             "duration_minutes":  0,
+                             "available":  true,
+                             "created_at":  "2026-03-31T22:07:15.309756+00:00"
+                         },
+                         {
+                             "id":  "170ccae6-357b-45bb-a705-3ac8882cf279",
+                             "name":  "Facial Treatment",
+                             "description":  "Premium skincare with natural Ethiopian ingredients",
+                             "price":  2000,
+                             "category":  "Spa",
+                             "duration_minutes":  45,
+                             "available":  true,
+                             "created_at":  "2026-03-31T22:07:15.309756+00:00"
+                         },
+                         {
+                             "id":  "7a823380-86c1-4eb4-ac1d-68eea609c0e4",
+                             "name":  "Couples Massage",
+                             "description":  "Side-by-side relaxation massage for two",
+                             "price":  4500,
+                             "category":  "Spa",
+                             "duration_minutes":  60,
+                             "available":  true,
+                             "created_at":  "2026-03-31T22:07:15.309756+00:00"
+                         },
+                         {
+                             "id":  "4733fa4f-2013-4e76-8aa7-9b78a2e032ea",
+                             "name":  "Swedish Massage",
+                             "description":  "Full body relaxation massage with aromatic oils",
+                             "price":  2500,
+                             "category":  "Spa",
+                             "duration_minutes":  60,
+                             "available":  true,
+                             "created_at":  "2026-03-31T22:07:15.309756+00:00"
+                         },
+                         {
+                             "id":  "879603e7-4a7e-4228-be84-830c2d3b9e04",
+                             "name":  "Deep Tissue Massage",
+                             "description":  "Intensive muscle relief therapy",
+                             "price":  3000,
+                             "category":  "Spa",
+                             "duration_minutes":  90,
+                             "available":  true,
+                             "created_at":  "2026-03-31T22:07:15.309756+00:00"
+                         },
+                         {
+                             "id":  "7efaf21c-0172-46bb-86ab-7df459db2f65",
+                             "name":  "Hot Stone Therapy",
+                             "description":  "Volcanic stone treatment for deep relaxation",
+                             "price":  3500,
+                             "category":  "Spa",
+                             "duration_minutes":  75,
+                             "available":  true,
+                             "created_at":  "2026-03-31T22:07:15.309756+00:00"
+                         },
+                         {
+                             "id":  "46f94a1d-255a-4619-a971-a1695cec423d",
+                             "name":  "Boat Tour (Lake)",
+                             "description":  "Guided boat tour on the lake with refreshments",
+                             "price":  1500,
+                             "category":  "Tour",
+                             "duration_minutes":  120,
+                             "available":  true,
+                             "created_at":  "2026-03-31T22:07:15.309756+00:00"
+                         },
+                         {
+                             "id":  "d590a9c2-3399-4282-8e76-825b8bca1e3a",
+                             "name":  "Yoga Session",
+                             "description":  "Morning lakeside yoga with certified instructor",
+                             "price":  600,
+                             "category":  "Wellness",
+                             "duration_minutes":  60,
+                             "available":  true,
+                             "created_at":  "2026-03-31T22:07:15.309756+00:00"
+                         }
+                     ]
+}
