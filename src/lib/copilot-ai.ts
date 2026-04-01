@@ -87,3 +87,122 @@ RESPOND ONLY IN VALID JSON matching this schema:
     return [];
   }
 }
+
+/**
+ * AI-Powered Staff Scheduling
+ * Analyzes occupancy and booking density to suggest optimal department staffing.
+ */
+export async function optimizeStaffing(data: any) {
+  if (!apiKey) throw new Error('GROQ_API_KEY is missing.');
+
+  const systemInstruction = `You are a Resort Workforce Optimization AI. 
+Review current occupancy, pending food orders, and upcoming spa/activity bookings to recommend staff distribution across departments.
+
+GOALS:
+- Balance guest-to-staff ratio.
+- Predict peak meal times and spa hours.
+- Suggest "Floating" staff placement.
+
+RESPOND IN VALID JSON:
+{
+  "recommendations": [
+    { "department": string, "required_staff": number, "logic": string, "urgency": "High" | "Medium" }
+  ],
+  "peak_hours": [ { "time": string, "reason": string } ]
+}`;
+
+  try {
+    const completion = await groq.chat.completions.create({
+      messages: [
+        { role: "system", content: systemInstruction },
+        { role: "user", content: `CURRENT DATA: ${JSON.stringify(data)}` }
+      ],
+      model: "llama-3.3-70b-versatile",
+      response_format: { type: "json_object" },
+      temperature: 0.2,
+    });
+    return JSON.parse(completion.choices[0]?.message?.content || "{}");
+  } catch (e) {
+    return { error: "Failed to optimize staffing" };
+  }
+}
+
+/**
+ * Predictive Maintenance AI
+ * Scans historical maintenance requests for recurring failures and predicts upcoming risks.
+ */
+export async function predictMaintenance(requests: any[]) {
+  if (!apiKey) throw new Error('GROQ_API_KEY is missing.');
+
+  const systemInstruction = `You are a Predictive Maintenance Specialist.
+Analyze the following maintenance log to find recurring patterns and predict which resort components are likely to fail next.
+
+Look for:
+- Correlation between room blocks and specific issues (e.g. plumbing).
+- Frequency trends over the last few days.
+- Severity escalation.
+
+RESPOND IN VALID JSON:
+{
+  "risk_zones": [
+    { "asset": string, "room_block": string, "failure_probability": string, "root_cause": string }
+  ],
+  "preventative_actions": [ string ]
+}`;
+
+  try {
+    const completion = await groq.chat.completions.create({
+      messages: [
+        { role: "system", content: systemInstruction },
+        { role: "user", content: `MAINTENANCE LOG: ${JSON.stringify(requests)}` }
+      ],
+      model: "llama-3.3-70b-versatile",
+      response_format: { type: "json_object" },
+      temperature: 0.1,
+    });
+    return JSON.parse(completion.choices[0]?.message?.content || "{}");
+  } catch (e) {
+    return { error: "Failed to run maintenance prediction" };
+  }
+}
+
+/**
+ * DEEP CUSTOMER FEEDBACK ANALYSIS
+ * Scans for recurring negative sentiments and proposes long-term resort improvements.
+ */
+export async function analyzeCustomerFeedback(history: any[]) {
+  if (!apiKey) throw new Error('GROQ_API_KEY is missing.');
+
+  const systemInstruction = `You are a Resort Experience Architect.
+Review the following guest messages/complaints and provide a strategic analysis.
+
+GOALS:
+1. Identify the Top 3 "Experience Bottlenecks".
+2. Recommend specific "Solution Archetypes" (e.g., Staff Retraining, Asset Replacement, Process Change).
+3. Estimate the impact on guest satisfaction if solved.
+
+RESPOND IN VALID JSON:
+{
+  "bottlenecks": [
+    { "issue": string, "frequency_count": number, "proposed_solution": string, "impact_score": string }
+  ],
+  "strategic_recommendation": string
+}`;
+
+  try {
+    const completion = await groq.chat.completions.create({
+      messages: [
+        { role: "system", content: systemInstruction },
+        { role: "user", content: `GUEST FEEDBACK LOG: ${JSON.stringify(history)}` }
+      ],
+      model: "llama-3.3-70b-versatile",
+      response_format: { type: "json_object" },
+      temperature: 0.2,
+    });
+    return JSON.parse(completion.choices[0]?.message?.content || "{}");
+  } catch (e) {
+    return { error: "Failed to analyze feedback strategically" };
+  }
+}
+
+

@@ -1,186 +1,115 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { processGuestMessage } from '@/lib/gemini';
+import { processGuestExperience } from '@/lib/experience-ai';
 import { supabase } from '@/lib/supabase';
 
+/**
+ * GUEST EXPERIENCE CHAT API
+ * Triage chat with real-time sentiment and IOT command extraction.
+ */
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { roomNumber, message, history } = body;
+    const { roomNumber, message, history } = await req.json();
 
     if (!roomNumber || !message) {
-      return NextResponse.json(
-        { error: 'roomNumber and message are required.' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'roomNumber and message are required.' }, { status: 400 });
     }
 
-    // Process the conversation via Gemini 2.0 AI
-    const parsedData = await processGuestMessage(message, history || []);
+    // 1. Process Message via Advanced Experience AI
+    const parsedData = await processGuestExperience(message, history || []);
 
     let record = null;
     let menuItems = null;
     let servicesList = null;
 
-    // Route based on the action determined by AI
+    // 2. Handle Sentiment & Critical Complaints
+    // Automatically log everything to 'requests' but flag 'Negative' sentiment as 'Urgent'
+    const urgencyMap: any = { "Negative": "High", "Neutral": "Medium", "Positive": "Low" };
+    const urgency = parsedData.urgency || urgencyMap[parsedData.sentiment] || "Low";
+
+    // 3. Persist ALL interactions to the data lake (requests table)
+    // This allows maintenance prediction to scan any issue, even if it's food related.
+    const { data: requestRecord } = await supabase.from('requests').insert([{
+      room_number: roomNumber,
+      raw_text: message,
+      parsed_data: { ...parsedData, urgency },
+      status: 'Pending'
+    }]).select().single();
+    record = requestRecord;
+
+    // 4. Routing Logic
     switch (parsedData.action) {
-      case 'show_menu': {
-        // Fetch menu items from Supabase to send alongside AI response
-        const { data, error } = await supabase
+      case 'iot_control':
+        console.log(`[IOT SIMULATION] Room ${roomNumber}: Controlling ${parsedData.iot_command.device} to ${parsedData.iot_command.state}`);
+        break;
+
+      case 'show_menu':
+        const currentHour = new Date().getHours();
+        let queryFilter = parsedData.menu_filter || 'all';
+        
+        // Auto-triage by time if 'all' or empty
+        if (queryFilter === 'all' || !queryFilter) {
+          if (currentHour < 11) queryFilter = 'breakfast';
+          else if (currentHour < 16) queryFilter = 'lunch';
+          else queryFilter = 'dinner';
+        }
+
+        const { data: menu } = await supabase
           .from('menu_items')
           .select('*')
           .eq('available', true)
-          .order('category');
-        if (error) console.error('Menu fetch error:', error);
-        menuItems = data;
+          .ilike('category', `%${queryFilter}%`);
+        
+        menuItems = menu;
         break;
-      }
 
-      case 'place_order': {
-        // Parse order items and match prices from the database
+      case 'show_services':
+        const { data: services } = await supabase.from('services').select('*').eq('available', true);
+        servicesList = services;
+        break;
+
+      case 'place_order':
         const orderItems = parsedData.order_items || [];
         let totalPrice = 0;
-
-        // Look up each item's price from the menu
         const enrichedItems = [];
         for (const item of orderItems) {
-          const { data: menuItem } = await supabase
-            .from('menu_items')
-            .select('name, price')
-            .ilike('name', `%${item.name}%`)
-            .single();
-
-          const price = menuItem?.price || 0;
-          const subtotal = price * item.quantity;
-          totalPrice += subtotal;
-          enrichedItems.push({
-            name: menuItem?.name || item.name,
-            quantity: item.quantity,
-            price,
-            subtotal,
-          });
+          const { data: m } = await supabase.from('menu_items').select('name, price').ilike('name', `%${item.name || item}%`).single();
+          const price = m?.price || 0;
+          totalPrice += price * (item.quantity || 1);
+          enrichedItems.push({ name: m?.name || item.name || item, quantity: item.quantity || 1, price, subtotal: price * (item.quantity || 1) });
         }
-
-        // Insert the order into Supabase
-        const { data, error } = await supabase
-          .from('orders')
-          .insert([{
-            room_number: roomNumber,
-            items: enrichedItems,
-            total_price: totalPrice,
-            delivery_type: parsedData.delivery_type || 'room',
-            special_instructions: parsedData.special_instructions || '',
-            status: 'Pending',
-          }])
-          .select()
-          .single();
-
-        if (error) {
-          console.error('Order insert error:', error);
-          throw new Error('Failed to place order.');
-        }
-        record = data;
+        await supabase.from('orders').insert([{ room_number: roomNumber, items: enrichedItems, total_price: totalPrice, status: 'Pending', guest_request_id: record?.id }]);
         break;
-      }
 
-      case 'show_services': {
-        // Fetch available services from Supabase
-        const { data, error } = await supabase
-          .from('services')
-          .select('*')
-          .eq('available', true)
-          .order('category');
-        if (error) console.error('Services fetch error:', error);
-        servicesList = data;
+      case 'book_service':
+        const bInfo = parsedData.booking_info || {};
+        const { data: srv } = await supabase.from('services').select('id, name').ilike('name', `%${bInfo.service}%`).single();
+        await supabase.from('bookings').insert([{
+          room_number: roomNumber,
+          service_id: srv?.id || null,
+          service_name: srv?.name || bInfo.service,
+          booking_time: bInfo.time || '',
+          guest_notes: bInfo.notes || '',
+          status: 'Pending',
+          guest_request_id: record?.id
+        }]);
         break;
-      }
-
-      case 'book_service': {
-        // Look up the service to get its ID
-        const { data: serviceData } = await supabase
-          .from('services')
-          .select('id, name')
-          .ilike('name', `%${parsedData.service_name}%`)
-          .single();
-
-        // Insert booking into Supabase
-        const { data, error } = await supabase
-          .from('bookings')
-          .insert([{
-            room_number: roomNumber,
-            service_id: serviceData?.id || null,
-            service_name: serviceData?.name || parsedData.service_name || '',
-            booking_time: parsedData.booking_time || '',
-            guest_notes: parsedData.special_instructions || '',
-            status: 'Pending',
-          }])
-          .select()
-          .single();
-
-        if (error) {
-          console.error('Booking insert error:', error);
-          throw new Error('Failed to create booking.');
-        }
-        record = data;
+      
+      default:
+        // Already logged to requests above
         break;
-      }
-
-      case 'room_service': {
-        // Insert into the existing requests table
-        const { data, error } = await supabase
-          .from('requests')
-          .insert([{
-            room_number: roomNumber,
-            raw_text: message,
-            parsed_data: parsedData,
-          }])
-          .select()
-          .single();
-
-        if (error) {
-          console.error('Request insert error:', error);
-          throw new Error(`Failed to log room service request: ${error.message}`);
-        }
-        record = data;
-        break;
-      }
-
-      case 'none':
-      default: {
-        // For complaints, feedback — still log to requests table
-        if (['complaint', 'feedback'].includes(parsedData.type)) {
-          const { data, error } = await supabase
-            .from('requests')
-            .insert([{
-              room_number: roomNumber,
-              raw_text: message,
-              parsed_data: parsedData,
-            }])
-            .select()
-            .single();
-
-          if (error) {
-            console.error('Request insert error:', error);
-            throw new Error(`Failed to log ${parsedData.type}: ${error.message}`);
-          }
-          record = data;
-        }
-        break;
-      }
     }
 
     return NextResponse.json({
       success: true,
       data: parsedData,
       record,
-      menuItems,       // Populated when action is 'show_menu'
-      servicesList,    // Populated when action is 'show_services'
+      menuItems,
+      servicesList,
+      iotConfirm: parsedData.action === 'iot_control' ? `Done! Setting your ${parsedData.iot_command.device} now.` : null
     });
 
   } catch (error: any) {
-    console.error('Chat API Error:', error);
-    return NextResponse.json(
-      { error: 'Failed to process chat message.', details: error.message },
-      { status: 500 }
-    );
+    console.error('Experience API Error:', error);
+    return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
