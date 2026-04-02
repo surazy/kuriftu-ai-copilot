@@ -13,8 +13,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://kuriftu-ai-copilot.vercel.app'),
   title: "Kuriftu Orchestrator | Core Infrastructure",
-  description: "Advanced Resort Digital Backbone Control Center",
+  description: "Advanced Resort Digital Backbone Control Center for Kuriftu Resort.",
 };
 
 export default function RootLayout({

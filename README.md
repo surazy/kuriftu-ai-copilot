@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Kuriftu AI Copilot — Advanced Resort Digital Backbone
 
-## Getting Started
+The ultimate luxury concierge and resort management system for Kuriftu Resort, powered by Next.js 15, Supabase, and advanced AI models (Llama 3, Gemini, OpenAI).
 
-First, run the development server:
+## 🌍 Live Demonstration
+The application is currently live at:
+**[https://kuriftu-ai-copilot.vercel.app/](https://kuriftu-ai-copilot.vercel.app/)**
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## 🚀 Key Features
+- **AI Guest Experience Engine**: Personalized chat, sentiment analysis, and smart triage.
+- **RAG-Powered Guest Memory**: Vector search for hyper-personalized interactions.
+- **Automated Service Orchestration**: IOT control, smart menu triage, and instant booking.
+- **Predictive Analytics**: Maintenance forecasting and revenue optimization strategies.
+- **Manager Dashboard**: Real-time insights and task management.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 🛠 Tech Stack
+- **Framework**: Next.js 15+ (App Router, Turbopack)
+- **Database/Auth**: Supabase
+- **AI Orchestration**: Groq (Llama 3 70B), OpenAI (Embeddings), Gemini 2.0 Flash
+- **Styling**: Vanilla CSS with modern Glassmorphism aesthetics
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 📦 Getting Started
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/suraf/kuriftu-ai-copilot.git
+   ```
 
-## Learn More
+2. **Install dependencies:**
+   ```bash
+   npm install
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+3. **Configure Environment Variables:**
+   Create a `.env.local` file with:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `GROQ_API_KEY`
+   - `OPENAI_API_KEY`
+   - `GOOGLE_GENERATIVE_AI_API_KEY`
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+4. **Run the development server:**
+   ```bash
+   npm run dev
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Open [http://localhost:3000](http://localhost:3000) for local testing.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 📄 License
+Private project for Kuriftu Resort.
