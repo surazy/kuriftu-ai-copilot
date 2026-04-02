@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 1. Process Message via Advanced Experience AI
-    const parsedData = await processGuestExperience(message, history || []);
+    const parsedData = await processGuestExperience(message, roomNumber, history || []);
 
     let record = null;
     let menuItems = null;
@@ -78,6 +78,18 @@ export async function POST(req: NextRequest) {
           enrichedItems.push({ name: m?.name || item.name || item, quantity: item.quantity || 1, price, subtotal: price * (item.quantity || 1) });
         }
         await supabase.from('orders').insert([{ room_number: roomNumber, items: enrichedItems, total_price: totalPrice, status: 'Pending', guest_request_id: record?.id }]);
+        
+        // 4.1 AUTOMATED SMART INVENTORY DEDUCTION
+        const inventoryImpact = parsedData.inventory_impact || [];
+        for (const item of inventoryImpact) {
+          // Atomic deduction from inventory
+          const { error: invErr } = await supabase
+            .from('inventory')
+            .update({ quantity_in_stock: supabase.rpc('decrement', { x: item.quantity }) })
+            .ilike('item_name', `%${item.item_name}%`);
+          
+          if (invErr) console.warn(`[INVENTORY SYNC WARN] Failed to deduct ${item.item_name}: ${invErr.message}`);
+        }
         break;
 
       case 'book_service':

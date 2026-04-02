@@ -1,44 +1,84 @@
 import Groq from "groq-sdk";
+import OpenAI from "openai";
+import { supabase } from "./supabase";
 
-const apiKey = process.env.GROQ_API_KEY || '';
-const groq = new Groq({ apiKey });
+const groq = new Groq({ apiKey: process.env.GROQ_API_KEY || '' });
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY || '' });
+
+/**
+ * RAG - VECTOR SEARCH FOR GUEST HISTORY
+ * Fetches relevant past interactions to provide hyper-personalized memory.
+ */
+export async function getGuestMemory(roomNumber: string, query: string) {
+  try {
+    if (!process.env.OPENAI_API_KEY) return [];
+
+    // 1. Generate embedding for current query
+    const embeddingResponse = await openai.embeddings.create({
+      model: "text-embedding-3-small",
+      input: query,
+    });
+    const embedding = embeddingResponse.data[0].embedding;
+
+    // 2. Vector search in guest_interactions (Requires 'match_interactions' RPC in Supabase)
+    const { data: matches, error } = await supabase.rpc('match_interactions', {
+      query_embedding: embedding,
+      match_threshold: 0.5,
+      match_count: 5,
+      room_filter: roomNumber
+    });
+
+    if (error) throw error;
+    return matches || [];
+  } catch (e) {
+    console.error('RAG Error:', e);
+    return [];
+  }
+}
 
 /**
  * AI GUEST EXPERIENCE ENGINE (Groq - Llama 3 70B)
- * Handles:
- * 1. Bilingual chat triage with sentiment.
- * 2. IOT room commands (Lights, AC).
- * 3. Personalized recommendations for food & services.
  */
+export async function processGuestExperience(message: string, roomNumber: string, history: any[] = []) {
+  if (!process.env.GROQ_API_KEY) throw new Error('GROQ_API_KEY is missing.');
 
-export async function processGuestExperience(message: string, history: any[] = []) {
-  if (!apiKey) throw new Error('GROQ_API_KEY is missing.');
+  // FETCH RAG MEMORIES
+  let memories = await getGuestMemory(roomNumber, message);
+  let memoryContext = memories.map((m: any) => `[Past interaction on ${m.created_at}]: ${m.content}`).join('\n');
+
+  // FALLBACK: If vector search returns nothing, fetch the last 10 requests for the room numbers
+  if (memories.length === 0) {
+    const { data: recentRequests } = await supabase
+      .from('requests')
+      .select('raw_text, created_at')
+      .eq('room_number', roomNumber)
+      .order('created_at', { ascending: false })
+      .limit(10);
+    
+    if (recentRequests && recentRequests.length > 0) {
+      memoryContext = recentRequests.map((r: any) => `[Recent Log ${r.created_at}]: ${r.raw_text}`).join('\n');
+    }
+  }
 
   const systemInstruction = `You are the Kuriftu Guest Experience AI — the ultimate luxury concierge.
-Your role spans beyond chat; you are the bridge to room technology (IOT) and personalized comfort.
+
+## GUEST MEMORY (RAG CONTEXT)
+Use the following past interactions to personalize your response if relevant:
+${memoryContext || "No previous relevant history found."}
 
 ## CRITICAL: BILINGUAL REQUIREMENT
-- You MUST detect the language of the guest. 
-- If the guest speaks in AMHARIC (Using Ge'ez script like "ሰላም" or Amharic phrases), you MUST respond in fluent, polite AMHARIC.
-- If the guest speaks in ENGLISH, respond in ENGLISH.
-- Maintain an ultra-premium, helpful, and sophisticated tone in both languages.
+- Detect language. Respond in AMHARIC for Ge'ez/Amharic. Respond in ENGLISH otherwise.
+- Maintain ultra-premium tone.
 
 ## Step 1: Analyze Intent
-- "iot_control": Guest wants to change room settings (AC, Lights, Window, TV).
-- "request": Typical food/service request.
-- "complaint": Reporting a specific failure (e.g., "shower is broken").
-- "feedback": Sharing an opinion about service, staff, or atmosphere.
+- "iot_control": Settings (AC, Lights, etc).
+- "request": Food/Service.
+- "complaint": Broken things.
+- "feedback": Opinions.
 
 ## Step 2: Extract Intent & Smart Filter
-- **Action**: "show_menu", "show_services", "show_location", "place_order", "book_service", etc.
-- **Menu Filter**: Identify "drinks", "breakfast", "lunch", "dinner", "dessert", "snacks", or "all".
-- **Sentiment**: "Positive", "Neutral", "Negative".
-
-## AMHARIC FEW-SHOT EXAMPLES:
-- User: "ቡና እፈልጋለሁ" (I want coffee)
-  Response: {"type": "request", "action": "show_menu", "menu_filter": "drinks", "response": "በደስታ! ምርጥ የኩሪፍቱ ቡናዎችን አሁኑኑ ላቅርብልዎ? ወይስ ዝርዝሩን ማየት ይፈልጋሉ?", "summary": "Guest wants coffee"}
-- User: "ስፓው የት ነው?" (Where is the spa?)
-  Response: {"type": "request", "action": "show_location", "location_query": "spa", "response": "የኩሪፍቱ ስፓ ከዋናው ህንፃ በስተጀርባ በኩል ይገኛል። አሁኑኑ እንዲመሩዎት ይፈልጋሉ?", "summary": "Guest is asking for spa location"}
+- Action: show_menu, show_services, show_location, place_order, book_service.
+- Menu Filter: drinks, breakfast, lunch, dinner, dessert, snacks, all.
 
 JSON SCHEMA:
 {
@@ -51,8 +91,17 @@ JSON SCHEMA:
   "booking_info": { "service": string, "time": string, "notes": string },
   "summary": string,
   "response": string,
+  "provider_recommendation": string,
+  "inventory_impact": [{"item_name": string, "quantity": number}],
   "order_items": [{"name": string, "quantity": number}]
-}`;
+}
+
+## PROVIDER RECOMMENDATION & INVENTORY GUIDELINES:
+- If type is 'complaint' or sentiment is 'Negative':
+  - Create a specific 'provider_recommendation' for the relevant staff.
+- If action is 'place_order':
+  - Generate an 'inventory_impact' array identifying the raw inventory items to deduct (e.g., "Beef Patty", "Coca Cola 300ml").
+- Tone: Ultra-premium concierge.`;
 
   try {
     const formattedHistory = history.map(h => ({
@@ -71,39 +120,37 @@ JSON SCHEMA:
       temperature: 0.1,
     });
 
-    return JSON.parse(completion.choices[0]?.message?.content || "{}");
+    const parsed = JSON.parse(completion.choices[0]?.message?.content || "{}");
+
+    // PERSIST INTERACTION FOR FUTURE RAG (If embedding key exists)
+    if (process.env.OPENAI_API_KEY) {
+      const embeddingResponse = await openai.embeddings.create({
+        model: "text-embedding-3-small",
+        input: message,
+      });
+      await supabase.from('guest_interactions').insert({
+        room_number: roomNumber,
+        content: message,
+        embedding: embeddingResponse.data[0].embedding,
+        metadata: parsed
+      });
+    }
+
+    return parsed;
   } catch (e: any) {
     throw new Error(`Guest Experience AI failed: ${e.message}`);
   }
 }
 
-/**
- * PERSONALIZED RECOMMENDATIONS
- * Analyzes guest history to suggest "Handpicked for You" items.
- */
 export async function getPersonalizedRecommendations(guestHistory: any[]) {
-  const systemInstruction = `Analyze the guest's past orders, bookings, and FEEDBACK.
-
-NEW GUEST HANDLING:
-If you receive "GLOBAL_FAVORITES", this guest is NEW.
-Suggest the resort's highest-rated items based on that feedback.
-
-GUIDELINES:
-- If they PRAISED something (e.g. "Loved the boat tour"), suggest similar outdoor services.
-- If they COMPLAINED about something (e.g. "Too noisy"), avoid recommending high-traffic areas.
-- Translate feedback into premium "Recommended for You" suggestions.
-- Ensure 2-3 specific "Premium Recommendations" in the tone of an elite concierge.
-
-JSON SCHEMA:
-{
-  "recommendations": [ { "name": string, "reason": string, "type": "food" | "service" } ]
-}`;
+  const systemInstruction = `Analyze past orders/bookings. Suggest 2-3 premium items.
+  JSON: { "recommendations": [ { "name": string, "reason": string, "type": string } ] }`;
 
   try {
     const completion = await groq.chat.completions.create({
       messages: [
-        { role: "system" as const, content: systemInstruction },
-        { role: "user" as const, content: `GUEST DATA (Orders, Bookings, Feedback): ${JSON.stringify(guestHistory)}` }
+        { role: "system", content: systemInstruction },
+        { role: "user", content: `DATA: ${JSON.stringify(guestHistory)}` }
       ],
       model: "llama-3.3-70b-versatile",
       response_format: { type: "json_object" },
@@ -114,4 +161,3 @@ JSON SCHEMA:
     return { recommendations: [] };
   }
 }
-

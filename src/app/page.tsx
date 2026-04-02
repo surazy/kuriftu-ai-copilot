@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
+import { supabase } from '@/lib/supabase';
 
 // Simplified UI Components for the Premium Dashboard
 const GlassCard = ({ children, className = '' }: any) => (
@@ -42,6 +43,22 @@ export default function Dashboard() {
   const [analysis, setAnalysis] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
+  // 1. Realtime Subscription for Live Feed
+  useEffect(() => {
+    const channel = supabase
+      .channel('requests-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, (payload) => {
+        if (payload.eventType === 'INSERT') {
+          setRequests((prev) => [payload.new, ...prev]);
+        } else if (payload.eventType === 'UPDATE') {
+          setRequests((prev) => prev.map(r => r.id === payload.new.id ? payload.new : r));
+        }
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, []);
+
   // Fetch initial data
   useEffect(() => {
     async function fetchData() {
@@ -65,8 +82,6 @@ export default function Dashboard() {
       } catch (e) { console.error('Load error:', e); }
     }
     fetchData();
-    const interval = setInterval(fetchData, 10000); 
-    return () => clearInterval(interval);
   }, []);
 
   const handleCopilotAnalysis = async (e: any) => {
@@ -143,6 +158,15 @@ export default function Dashboard() {
                      <div className="flex flex-col">
                         <span className="text-[10px] opacity-40 font-bold mb-1">ROOM {req.room_number} • {new Date(req.created_at).toLocaleTimeString()}</span>
                         <p className="text-sm font-medium pr-4">{req.raw_text}</p>
+                        {/* AI DEPARTMENT DIRECTIVE */}
+                        {req.parsed_data.provider_recommendation && req.status === 'Pending' && (
+                          <div className="mt-2 p-2 bg-indigo-500/10 border border-indigo-500/20 rounded-lg max-w-[400px]">
+                             <p className="text-[9px] font-black uppercase text-indigo-300 mb-1 flex items-center gap-1">
+                                <span className="text-xs">🛠️</span> AI DEPARTMENT DIRECTIVE
+                             </p>
+                             <p className="text-[10px] font-bold text-indigo-100 italic">"{req.parsed_data.provider_recommendation}"</p>
+                          </div>
+                        )}
                      </div>
                   </div>
                   <div className="flex gap-4">

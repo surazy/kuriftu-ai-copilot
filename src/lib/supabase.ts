@@ -10,4 +10,10 @@ if (!supabaseUrl || !supabaseKey) {
 }
 
 // Global scope ensures a single instance of Supabase is reused across API routes
-export const supabase = createClient(supabaseUrl, supabaseKey);
+export const supabase = createClient(supabaseUrl, supabaseKey, {
+  realtime: {
+    params: {
+      eventsPerSecond: 10,
+    },
+  },
+});
