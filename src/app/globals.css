@@ -1,81 +1,242 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;500;700;900&family=JetBrains+Mono:wght@400;700&display=swap');
+
 :root {
-  --background: #0a0a0c;
-  --foreground: #f0f0f4;
-  --primary: #cba24c; /* Kuriftu Gold */
-  --secondary: #1a1a21;
-  --accent: #ff4d4d;
-  --glass: rgba(255, 255, 255, 0.03);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --card-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-  --font-outfit: 'Outfit', sans-serif;
+  --infra-bg: #050505;
+  --infra-panel: #0d0d0f;
+  --infra-header-bg: #08080a;
+  --gold: #cba24c;
+  --gold-dim: rgba(203, 162, 76, 0.15);
+  --border: rgba(255, 255, 255, 0.05);
+  --text-primary: #ffffff;
+  --text-dim: rgba(255, 255, 255, 0.4);
+  --accent-red: #ff3e3e;
+  --accent-green: #10b981;
+  --accent-blue: #6366f1;
 }
 
 * {
   box-sizing: border-box;
-  padding: 0;
   margin: 0;
+  padding: 0;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-outfit);
-  overflow-x: hidden;
-  line-height: 1.6;
+  background-color: var(--infra-bg);
+  color: var(--text-primary);
+  font-family: 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Glassmorphism Classes */
-.glass-panel {
-  background: var(--glass);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--glass-border);
-  border-radius: 16px;
-  box-shadow: var(--card-shadow);
+/* --- INFRASTRUCTURE GRID BACKGROUND --- */
+.infra-grid-bg {
+  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.03) 1px, transparent 0);
+  background-size: 40px 40px;
 }
 
-.gold-text {
-  background: linear-gradient(135deg, #f7d28a 0%, #cba24c 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  font-weight: 700;
+/* --- HEADER SECTION --- */
+.infra-header {
+  height: 450px;
+  background-color: var(--infra-header-bg);
+  border-bottom: 1px solid var(--border);
+  padding: 100px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  position: relative;
+  overflow: hidden;
 }
 
-.metric-card {
-  padding: 1.5rem;
-  transition: transform 0.3s ease, border-color 0.3s ease;
+.infra-header-meta {
+  position: absolute;
+  top: 60px;
+  right: 60px;
+  text-align: right;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5em;
+  opacity: 0.2;
 }
 
-.metric-card:hover {
-  transform: translateY(-5px);
-  border-color: var(--primary);
+.title-large {
+  font-size: 80px;
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 0.85;
+  margin-bottom: 40px;
 }
 
-.btn-primary {
-  background: linear-gradient(135deg, #f7d28a 0%, #cba24c 100%);
-  color: #000;
-  border: none;
-  padding: 0.8rem 1.5rem;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.2s;
+.title-dim {
+  color: rgba(255, 255, 255, 0.1);
 }
 
-.btn-primary:active {
-  transform: scale(0.98);
+.infra-accent-label {
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.8em;
+  margin-bottom: 24px;
+  display: block;
 }
 
-/* Scrollbar Customization */
-::-webkit-scrollbar {
-  width: 6px;
+/* --- METRICS GRID --- */
+.metrics-row {
+  display: flex;
+  gap: 8px;
 }
-::-webkit-scrollbar-track {
-  background: var(--background);
+
+.kpi-card {
+  background-color: #0a0a0c;
+  border-left: 3px solid var(--gold);
+  padding: 24px;
+  min-width: 240px;
 }
-::-webkit-scrollbar-thumb {
-  background: var(--secondary);
-  border-radius: 10px;
+
+.kpi-label {
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.5em;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+  display: block;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: var(--primary);
+
+.kpi-value {
+  font-size: 40px;
+  font-weight: 300;
+  letter-spacing: -0.05em;
 }
+
+.kpi-unit {
+  font-size: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--gold);
+  margin-left: 8px;
+}
+
+.kpi-trend {
+  font-size: 9px;
+  font-family: 'JetBrains Mono', monospace;
+  color: rgba(16, 185, 129, 0.4);
+  text-transform: uppercase;
+  margin-top: 4px;
+}
+
+/* --- LOG STREAM SECTION --- */
+.stream-section {
+  max-width: 1800px;
+  margin: 0 auto;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+
+.stream-toolbar {
+  padding: 40px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.live-indicator {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.dot-pulse {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: var(--accent-green);
+  box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(0.95); opacity: 0.5; }
+  50% { transform: scale(1.1); opacity: 1; }
+  100% { transform: scale(0.95); opacity: 0.5; }
+}
+
+/* --- SIGNAL ROWS --- */
+.signal-item {
+  display: flex;
+  padding: 24px 60px;
+  border-bottom: 1px solid var(--border);
+  align-items: center;
+  transition: background 0.2s;
+}
+
+.signal-item:hover {
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+.signal-time {
+  width: 120px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  opacity: 0.2;
+}
+
+.signal-node {
+  width: 100px;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.signal-pulse-warn {
+  border-color: rgba(255, 62, 62, 0.3);
+  color: var(--accent-red);
+}
+
+.signal-content {
+  flex-grow: 1;
+  padding-left: 60px;
+}
+
+.signal-text {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.signal-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  opacity: 0.3;
+  display: flex;
+  gap: 20px;
+}
+
+.signal-status-box {
+  width: 180px;
+  text-align: right;
+}
+
+.status-ok {
+  color: var(--accent-green);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+}
+
+.status-sub {
+  font-size: 9px;
+  font-family: 'JetBrains Mono', monospace;
+  opacity: 0.1;
+  text-transform: uppercase;
+}
+
+/* --- SCROLLBAR --- */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); }
+::-webkit-scrollbar-thumb:hover { background: var(--gold); }
