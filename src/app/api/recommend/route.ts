@@ -24,9 +24,9 @@ export async function GET(req: NextRequest) {
 
     // 2. Format history for AI engine
     let history = [
-      ...(pastOrders || []).map(o => o.items).flat(),
-      ...(pastBookings || []).map(b => b.service_name),
-      ...(pastFeedback || []).map(f => ({ text: f.raw_text, sentiment: f.parsed_data.sentiment })),
+      ...(pastOrders || []).map((o: any) => o.items).flat(),
+      ...(pastBookings || []).map((b: any) => b.service_name),
+      ...(pastFeedback || []).map((f: any) => ({ text: f.raw_text, sentiment: f.parsed_data?.sentiment })),
     ];
 
     // 3. Fallback for New Customers: Fetch "Global Favorites"
@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
         .limit(20);
       
       history = [
-        { type: "GLOBAL_FAVORITES", details: globalFavs?.map(f => f.raw_text) }
+        { type: "GLOBAL_FAVORITES", details: globalFavs?.map((f: any) => f.raw_text) }
       ];
     }
 
