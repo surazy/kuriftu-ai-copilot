@@ -22,10 +22,14 @@ export async function POST(req: NextRequest) {
       supabase.from('bookings').select('*').order('created_at', { ascending: false }).limit(20),
     ]);
 
-    const state = { requests, orders, bookings };
+    const state = { requests: requests || [], orders: orders || [], bookings: bookings || [] };
 
     // 2. Run AI Analysis
-    const analysisResult = await analyzeOperations(query, state);
+    // 2.1 TIMEOUT PROTECTION: Don't let the AI hang the entire route context.
+    const analysisResult = await Promise.race([
+      analyzeOperations(query, state),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('AI analysis timed out after 20 seconds.')), 20000))
+    ]);
 
     return NextResponse.json({
       success: true,

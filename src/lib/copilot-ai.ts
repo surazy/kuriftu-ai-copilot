@@ -37,15 +37,23 @@ RESPOND ONLY IN VALID JSON matching this schema:
         { role: "system", content: systemInstruction },
         { role: "user", content: `CURRENT DATA: ${JSON.stringify(state)}\n\nMANAGER QUESTION: ${query}` }
       ],
-      model: "llama-3.3-70b-versatile",
+      model: "llama-3.1-8b-instant", // CHANGED: More reliable, faster model for operational tasks
       response_format: { type: "json_object" },
-      temperature: 0.3, // Slightly higher for analytical reasoning
+      temperature: 0.3,
+    }, {
+      timeout: 15000 // ADDED: 15s timeout to prevent Vercel gateway timeout
     });
 
-    return JSON.parse(completion.choices[0]?.message?.content || "{}");
+    const content = completion.choices[0]?.message?.content || "{}";
+    return JSON.parse(content);
   } catch (error: any) {
     console.error('Copilot AI Error:', error);
-    throw new Error(`Analysis failed: ${error.message}`);
+    // Graceful fallback for the UI
+    return {
+      explanation: "I am experiencing a temporary connection delay with the resort's operational data.",
+      root_cause: "High latency in external LLM providers or network congestion.",
+      recommendation: "Please try refreshing the dashboard or contact IT if the issue persists for more than 5 minutes."
+    };
   }
 }
 

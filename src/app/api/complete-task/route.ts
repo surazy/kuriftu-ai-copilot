@@ -29,8 +29,7 @@ export async function POST(req: NextRequest) {
     // 2. Generate AI Follow-up "How was it?" in the guest's context
     const systemPrompt = `You are the Kuriftu AI Concierge.
 A service (${originalMessage || 'your request'}) was just COMPLETED for the guest in Room ${roomNumber}.
-Ask them "How was it?" or "Are you satisfied?" in a warm, luxury tone.
-BILINGUAL RULE: If the request was in Amharic (Ethiopic script), respond in Amharic. If English, respond in English.
+Ask them "How was it?" or "Are you satisfied?" in a warm, luxury tone. Use only English.
 
 JSON SCHEMA:
 { "message": string, "type": "follow_up" }`;

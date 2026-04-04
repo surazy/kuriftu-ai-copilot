@@ -45,9 +45,7 @@ const SignalEntry = ({ signal, isMounted }: { signal: any, isMounted: boolean })
   );
 };
 
-const MOCK_SIGNALS = [
-  { id: 'mock', created_at: new Date().toISOString(), raw_text: "System handshake initiated. Listening for Kuriftu API packets...", room_number: "CORE", parsed_data: { action: "INIT", sentiment: "Neutral" } },
-];
+// Removed MOCK_SIGNALS for clean production monitoring.
 
 export default function InfrastructureMonitor() {
   const [signals, setSignals] = useState<any[]>([]);
@@ -77,7 +75,7 @@ export default function InfrastructureMonitor() {
     return { total: data.length, alerts: data.filter(s => s.parsed_data?.urgency === 'High' || s.parsed_data?.sentiment === 'Negative').length };
   }, [signals]);
 
-  const displaySignals = signals.length > 0 ? signals : MOCK_SIGNALS;
+  const displaySignals = signals;
 
   return (
     <div className="infra-grid-bg" style={{ minHeight: '100vh' }}>

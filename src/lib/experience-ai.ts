@@ -42,68 +42,143 @@ export async function getGuestMemory(roomNumber: string, query: string) {
 export async function processGuestExperience(message: string, roomNumber: string, history: any[] = []) {
   if (!process.env.GROQ_API_KEY) throw new Error('GROQ_API_KEY is missing.');
 
-  // FETCH RAG MEMORIES
-  let memories = await getGuestMemory(roomNumber, message);
-  let memoryContext = memories.map((m: any) => `[Past interaction on ${m.created_at}]: ${m.content}`).join('\n');
+  let memoryContext = "No history available.";
 
-  // FALLBACK: If vector search returns nothing, fetch the last 10 requests for the room numbers
-  if (memories.length === 0) {
-    const { data: recentRequests } = await supabase
-      .from('requests')
-      .select('raw_text, created_at')
-      .eq('room_number', roomNumber)
-      .order('created_at', { ascending: false })
-      .limit(10);
-    
-    if (recentRequests && recentRequests.length > 0) {
-      memoryContext = recentRequests.map((r: any) => `[Recent Log ${r.created_at}]: ${r.raw_text}`).join('\n');
-    }
-  }
+  try {
+    // 1. IMPROVED PERFORMANCE: Wrap history/RAG fetch in a race to prevent timeouts
+    const fetchHistory = async () => {
+      try {
+        // 1. Fetch Guest Interaction Memory (Vector Search)
+        const memories = await getGuestMemory(roomNumber, message);
+        let unifiedContext = "";
+        
+        if (memories && memories.length > 0) {
+          unifiedContext += memories.map((m: any) => `[Interaction]: ${m.content}`).join('\n') + "\n";
+        }
+        
+        // 2. Fetch Actual Past Orders (Food/Dining)
+        const { data: pastOrders } = await supabase
+          .from('orders')
+          .select('items, created_at')
+          .eq('room_number', roomNumber)
+          .order('created_at', { ascending: false })
+          .limit(5);
 
-  const systemInstruction = `You are the Kuriftu Guest Experience AI — the ultimate luxury concierge.
+        if (pastOrders && pastOrders.length > 0) {
+          unifiedContext += pastOrders.map((o: any) => {
+            const itemsStr = Array.isArray(o.items) ? o.items.map((i:any) => `${i.quantity}x ${i.name || i}`).join(', ') : JSON.stringify(o.items);
+            return `[Past Order]: ${itemsStr} on ${new Date(o.created_at).toLocaleDateString()}`;
+          }).join('\n') + "\n";
+        }
 
-## GUEST MEMORY (RAG CONTEXT)
-Use the following past interactions to personalize your response if relevant:
-${memoryContext || "No previous relevant history found."}
+        // 3. Fetch Actual Past Bookings (Spa/Activities)
+        const { data: pastBookings } = await supabase
+          .from('bookings')
+          .select('service_name, booking_time, created_at')
+          .eq('room_number', roomNumber)
+          .order('created_at', { ascending: false })
+          .limit(3);
 
-## CRITICAL: BILINGUAL REQUIREMENT
-- Detect language. Respond in AMHARIC for Ge'ez/Amharic. Respond in ENGLISH otherwise.
+        if (pastBookings && pastBookings.length > 0) {
+          unifiedContext += pastBookings.map((b: any) => {
+            return `[Past Booking]: ${b.service_name} at ${b.booking_time} (Booked on ${new Date(b.created_at).toLocaleDateString()})`;
+          }).join('\n') + "\n";
+        }
+
+        // 4. Fetch Recent Chat Requests/Complaints
+        const { data: recentRequests } = await supabase
+          .from('requests')
+          .select('raw_text, type')
+          .eq('room_number', roomNumber)
+          .order('created_at', { ascending: false })
+          .limit(3);
+          
+        if (recentRequests && recentRequests.length > 0) {
+          unifiedContext += recentRequests.map((r: any) => `[Recent Request/Complaint]: ${r.raw_text} (Type: ${r.type})`).join('\n');
+        }
+
+        return unifiedContext || "No meaningful history found.";
+      } catch (err) {
+        console.error('Unified History Fetch Error:', err);
+        return "History fetch failed.";
+      }
+    };
+
+    memoryContext = await Promise.race([
+      fetchHistory(),
+      new Promise<string>((resolve) => setTimeout(() => resolve("History timed out."), 4000))
+    ]);
+
+    const systemInstruction = `You are the Kuriftu Guest Experience AI — the ultimate luxury concierge.
+
+## GUEST MEMORY (UNIFIED CONTEXT)
+Use the following past interactions to personalize your response if relevant. 
+If the guest asks "What did I do earlier?" or "What did I eat?", use the [Past Order] and [Past Booking] data below to give a detailed, accurate summary of their stay.
+${memoryContext}
+
+## CRITICAL: ACCURACY & MEMORY
+- When summarizing past activities, be specific about quantities, item names (e.g. Tibs, Macchiato), and times.
+- If the guest mentions a past complaint (e.g. from [Recent Request/Complaint]), acknowledge it with empathy and mention its current status if known.
+- If the memory context is empty, politely inform them you are still building their profile but would love to help them create new memories today.
+
+## CRITICAL: LANGUAGE REQUIREMENT
+- ALWAYS respond in ENGLISH.
+- NEVER use Amharic, Ge'ez script, or any other language.
 - Maintain ultra-premium tone.
+- IN THE JSON RESPONSE, ALWAYS USE PLAIN ENGLISH FOR ALL KEYS AND VALUES.
+- DO NOT include ANY non-English characters in the 'response' field or any other field.
+- Tone: Ultra-premium concierge. Always acknowledge the room number context.
 
 ## Step 1: Analyze Intent
 - "iot_control": Settings (AC, Lights, etc).
 - "request": Food/Service.
-- "complaint": Broken things.
-- "feedback": Opinions.
+- "complaint": Cleanliness issues, room status, or general dissatisfaction.
+- "maintenance": Broken technical items or room infrastructure.
+- "housekeeping": Cleaning requests, towel replacement, or laundry.
+- "security": Lost items, safety concerns, or unauthorized access.
+- "feedback": Opinions or when guest wants to provide feedback about their stay.
+- "booking_status_update": ONLY triggered by [SYSTEM_EVENT] context when a booking status changes in the backend.
 
 ## Step 2: Extract Intent & Smart Filter
-- Action: show_menu, show_services, show_location, place_order, book_service.
-- Menu Filter: drinks, breakfast, lunch, dinner, dessert, snacks, all.
+- Action: show_menu, show_services, book_service, show_feedback, none.
+- Type: 
+  * "maintenance": use this if guest mentions broken things (AC, bulb, plumbing, wifi, remote).
+  * "housekeeping": use this if guest asks for cleaning, towels, pillows, or laundry.
+  * "security": use this for lost items or safety.
+  * "feedback": use this for opinions or general satisfaction.
+  * "request": use for food/drink or basic service info.
+  * "chat": for everything else.
 
-JSON SCHEMA:
+- ONLY use 'show_menu' if the guest specifically asks for the menu or wants to see food options. 
+- IF THE GUEST IS PLACING AN ORDER (e.g., "I would like to order..."), use 'action': 'none'. The order is already being processed.
+- ONLY use 'show_services' for ACTIVITIES, SPA, and WELLNESS. Do not confuse this with show_menu.
+- If the guest says "I want to book X" (where X is an activity or spa), use 'action': 'book_service' and extract the info.
+- If the guest wants to provide feedback, set 'action': 'show_feedback'.
+- CRITICAL: If a guest complains about room status or technical issues, set type to "maintenance" or "housekeeping" immediately.
+
+## CRITICAL: OUTPUT FORMAT
+- YOUR ENTIRE RESPONSE MUST BE A SINGLE VALID JSON OBJECT.
+- ABSOLUTELY NO CONVERSATIONAL TEXT, PREAMBLE, OR POSTSCRIPT.
+- DO NOT WRAP JSON IN MARKDOWN CODE BLOCKS.
+- BEGIN YOUR RESPONSE WITH '{' AND END WITH '}'.
+- If you include text outside the JSON, the system will fail.
+
+JSON SCHEMA (MANDATORY):
 {
-  "type": "request" | "complaint" | "feedback" | "chat",
-  "action": "show_menu" | "show_services" | "show_location" | "place_order" | "book_service" | "iot_control" | "none",
-  "menu_filter": string,
-  "location_query": string,
-  "sentiment": "Positive" | "Neutral" | "Negative",
-  "iot_command": { "device": string, "state": any },
-  "booking_info": { "service": string, "time": string, "notes": string },
-  "summary": string,
-  "response": string,
-  "provider_recommendation": string,
-  "inventory_impact": [{"item_name": string, "quantity": number}],
-  "order_items": [{"name": string, "quantity": number}]
+  "type": "maintenance" | "housekeeping" | "request" | "chat" | "security" | "feedback",
+  "urgency": "High" | "Medium" | "Low",
+  "action": "show_menu" | "show_services" | "book_service" | "show_feedback" | "none",
+  "response": "Brief response (max 2 sentences).",
+  "booking_info": { "service": "string", "time": "string" }
 }
 
-## PROVIDER RECOMMENDATION & INVENTORY GUIDELINES:
-- If type is 'complaint' or sentiment is 'Negative':
-  - Create a specific 'provider_recommendation' for the relevant staff.
-- If action is 'place_order':
-  - Generate an 'inventory_impact' array identifying the raw inventory items to deduct (e.g., "Beef Patty", "Coca Cola 300ml").
-- Tone: Ultra-premium concierge.`;
+## INSTRUCTIONS:
+- Tone: Ultra-premium concierge.
+- ALWAYS respond in ENGLISH.
+- Output ONLY the raw JSON object. Never say things like "Here is the information:" or "Certainly!" outside the JSON.
+- If the guest asks about history, put the summary naturally inside the "response" field of the JSON.
+- If information is missing, use 'action': 'none'.`;
 
-  try {
     const formattedHistory = history.map(h => ({
       role: (h.role === 'assistant' || h.role === 'model' ? 'assistant' : 'user') as 'assistant' | 'user',
       content: h.parts?.[0]?.text || h.content || ''
@@ -115,30 +190,101 @@ JSON SCHEMA:
         ...formattedHistory,
         { role: "user" as const, content: message }
       ],
-      model: "llama-3.3-70b-versatile",
-      response_format: { type: "json_object" },
+      model: "llama-3.1-8b-instant",
       temperature: 0.1,
+    }, {
+      timeout: 10000 // 10 second timeout for Groq
     });
 
-    const parsed = JSON.parse(completion.choices[0]?.message?.content || "{}");
+    const rawContent = completion.choices[0]?.message?.content || "";
+    
+    let parsed;
+    try {
+      // 1. IMPROVED RESILIENT PARSING FOR LLAMA OUTPUTS
+      // 1.1 First, check if the string contains actual JSON-looking block
+      let cleaned = rawContent.trim();
+      
+      // 1.2 Powerful Regex-based extraction to find anything between the first and last curly braces
+      // even if there is markdown or conversational text
+      const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        cleaned = jsonMatch[0];
+      }
+
+      // 1.3 Remove possible markdown wrappers if they still exist within the extract
+      cleaned = cleaned.replace(/^```json/, '').replace(/```$/, '').trim();
+
+      parsed = JSON.parse(cleaned);
+
+      // 1.4 Normalize: If the LLM sent a "reply" field instead of "response"
+      if (parsed.reply && !parsed.response) parsed.response = parsed.reply;
+      
+    } catch (parseErr) {
+      console.warn("Resilient JSON Parsing failed. Using text fallback. Content:", rawContent);
+      
+      // ADVANCED FALLBACK: If LLM produces plain text, we manually triage the intent via keywords
+      const lower = rawContent.toLowerCase();
+      const derivedAction = 
+        lower.includes("menu") || lower.includes("ordered") || lower.includes("order") ? "show_menu" :
+        lower.includes("book") || lower.includes("spa") || lower.includes("wellness") ? "show_services" :
+        lower.includes("feedback") ? "show_feedback" : "none";
+
+      const derivedType = 
+        lower.includes("broken") || lower.includes("ac") || lower.includes("leak") ? "maintenance" :
+        lower.includes("clean") || lower.includes("towel") ? "housekeeping" : "chat";
+
+      parsed = {
+        type: derivedType,
+        urgency: "Medium",
+        action: derivedAction,
+        response: rawContent.replace(/\{[\s\S]*\}/, "").replace(/JSON/gi, "").trim() || "I am your Kuriftu Concierge. How may I assist you?",
+        booking_info: { service: "", time: "" }
+      };
+    }
 
     // PERSIST INTERACTION FOR FUTURE RAG (If embedding key exists)
     if (process.env.OPENAI_API_KEY) {
-      const embeddingResponse = await openai.embeddings.create({
-        model: "text-embedding-3-small",
-        input: message,
-      });
-      await supabase.from('guest_interactions').insert({
-        room_number: roomNumber,
-        content: message,
-        embedding: embeddingResponse.data[0].embedding,
-        metadata: parsed
-      });
+      // Run persistence in background to avoid blocking response
+      (async () => {
+        try {
+          const embeddingResponse = await openai.embeddings.create({
+            model: "text-embedding-3-small",
+            input: message,
+          });
+          await supabase.from('guest_interactions').insert({
+            room_number: roomNumber,
+            content: message,
+            embedding: embeddingResponse.data[0].embedding,
+            metadata: parsed
+          });
+        } catch (err) {
+          console.error('Persistence failed:', err);
+        }
+      })();
     }
 
     return parsed;
   } catch (e: any) {
-    throw new Error(`Guest Experience AI failed: ${e.message}`);
+    // Timeout/network-safe fallback: return a valid payload so /api/chat does not 500.
+    console.error('Guest Experience AI failed, using graceful fallback:', e?.message || e);
+
+    const lower = String(message || '').toLowerCase();
+    const fallbackAction =
+      /\b(spa|massage|sauna|wellness|activity|activities|book|reserve|experience)\b/.test(lower)
+        ? 'show_services'
+        : /\b(food|menu|hungry|order|breakfast|lunch|dinner|drink)\b/.test(lower)
+          ? 'show_menu'
+          : /\b(feedback|review|rate)\b/.test(lower)
+            ? 'show_feedback'
+            : 'none';
+
+    return {
+      type: 'chat',
+      urgency: 'Medium',
+      action: fallbackAction,
+      response: 'I am experiencing a brief connection delay, but I am still here to assist you. Please continue and I will handle your request right away.',
+      booking_info: { service: '', time: '' },
+    };
   }
 }
 

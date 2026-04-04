@@ -33,7 +33,10 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { roomNumber, items, deliveryType, specialInstructions } = body;
+    const roomNumber = body.roomNumber || body.room_number;
+    const items = body.items;
+    const deliveryType = body.deliveryType || body.delivery_type;
+    const specialInstructions = body.specialInstructions || body.notes || body.special_instructions || '';
 
     if (!roomNumber || !items || !Array.isArray(items) || items.length === 0) {
       return NextResponse.json(
