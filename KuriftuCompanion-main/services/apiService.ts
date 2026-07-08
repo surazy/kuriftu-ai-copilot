@@ -10,12 +10,31 @@ import {
 } from '@/types';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import * as Linking from 'expo-linking';
 
 // Dynamically determine backend host so the app works on device, emulator, and simulator.
 function getBackendHost() {
-  const manifest = (Constants as any).manifest ?? (Constants as any).expoConfig ?? {};
-  const debuggerHost = manifest.debuggerHost ?? manifest?.packagerOpts?.devClient ?? null;
-  const hostFromDebugger = manifest.debuggerHost ? String(manifest.debuggerHost).split(':')[0] : null;
+  // 1. Try extracting host from expo-linking
+  try {
+    const url = Linking.createURL('/');
+    // exp://192.168.1.2:8081/ or exp://localhost:8081/
+    const match = url.match(/:\/\/(.*?)(:|\/|$)/);
+    if (match && match[1] && match[1] !== 'localhost') {
+      return match[1];
+    }
+  } catch (e) {
+    console.warn('[apiService] Failed to get host from expo-linking:', e);
+  }
+
+  // 2. Try extracting from Expo Constants
+  const manifest = Constants.expoConfig ?? (Constants as any).manifest ?? {};
+  const debuggerHost = 
+    (manifest as any).hostUri ?? 
+    (manifest as any).debuggerHost ?? 
+    Constants.hostUri ?? 
+    null;
+  
+  const hostFromDebugger = debuggerHost ? String(debuggerHost).split(':')[0] : null;
   const host = hostFromDebugger || process.env.EXPO_DEV_SERVER_HOST || 'localhost';
 
   if (Platform.OS === 'android') {
@@ -28,14 +47,16 @@ function getBackendHost() {
 // Determine base URL: prefer explicit Expo extra / env override, otherwise
 // use local packager host during development, or fallback to production URL.
 const EXPO_EXTRA_API = (Constants as any)?.expoConfig?.extra?.API_BASE_URL ?? (Constants as any)?.manifest?.extra?.API_BASE_URL ?? process.env.EXPO_PUBLIC_API_BASE_URL ?? process.env.API_BASE_URL;
-const IS_DEV = !!((Constants as any)?.manifest?.packagerOpts?.dev);
+const IS_DEV = __DEV__;
 const HOST = getBackendHost();
-const PROD_URL = 'http://10.124.127.133:3000/api';
+const PROD_URL = 'http://localhost:3000/api';
 const BASE_URL = EXPO_EXTRA_API
   ? EXPO_EXTRA_API.replace(/\/$/, '')
   : IS_DEV
     ? `http://${HOST}:3000/api`
     : PROD_URL;
+
+console.log(`[apiService] BASE_URL resolved to: ${BASE_URL} (IS_DEV: ${IS_DEV})`);
 
 // ─── Shared fetch helper ──────────────────────────────────────────────────────
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
