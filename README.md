@@ -1,50 +1,22 @@
-# Kuriftu AI Copilot — Advanced Resort Digital Backbone
+# Kuriftu AI Copilot
 
-The ultimate luxury concierge and resort management system for Kuriftu Resort, powered by Next.js 15, Supabase, and advanced AI models (Llama 3, Gemini, OpenAI).
+A Next.js resort-operations prototype. The guest chat route classifies requests and attempts to store them in Supabase. It includes handling for maintenance, housekeeping, and food orders, plus a dashboard for reviewing operational signals. There is also an experimental Expo companion app in this repo.
 
-## 🌍 Live Demonstration
-The application is currently live at:
-**[https://kuriftu-ai-copilot.vercel.app/](https://kuriftu-ai-copilot.vercel.app/)**
+## Run locally
 
-## 🚀 Key Features
-- **AI Guest Experience Engine**: Personalized chat, sentiment analysis, and smart triage.
-- **RAG-Powered Guest Memory**: Vector search for hyper-personalized interactions.
-- **Automated Service Orchestration**: IOT control, smart menu triage, and instant booking.
-- **Predictive Analytics**: Maintenance forecasting and revenue optimization strategies.
-- **Manager Dashboard**: Real-time insights and task management.
+```sh
+git clone https://github.com/surazy/kuriftu-ai-copilot.git
+cd kuriftu-ai-copilot
+npm install
+npm run dev
+```
 
-## 🛠 Tech Stack
-- **Framework**: Next.js 15+ (App Router, Turbopack)
-- **Database/Auth**: Supabase
-- **AI Orchestration**: Groq (Llama 3 70B), OpenAI (Embeddings), Gemini 2.0 Flash
-- **Styling**: Vanilla CSS with modern Glassmorphism aesthetics
+Set `NEXT_PUBLIC_SUPABASE_URL` and either `NEXT_PUBLIC_SUPABASE_ANON_KEY` or `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY` in `.env.local` for a test Supabase project. Check the [AI integration](src/lib/experience-ai.ts) for relevant provider keys. Keep model API keys server-side and use fictional guest and room data during testing.
 
-## 📦 Getting Started
+- [Guest chat API](src/app/api/chat/route.ts)
+- [AI request handling](src/lib/experience-ai.ts)
+- [Operations dashboard](src/app/page.tsx)
+- [Expo companion prototype](KuriftuCompanion-main)
+- [Hosted demo URL](https://kuriftu-ai-copilot.vercel.app/) (availability and backend access may vary)
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/suraf/kuriftu-ai-copilot.git
-   ```
-
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
-
-3. **Configure Environment Variables:**
-   Create a `.env.local` file with:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `GROQ_API_KEY`
-   - `OPENAI_API_KEY`
-   - `GOOGLE_GENERATIVE_AI_API_KEY`
-
-4. **Run the development server:**
-   ```bash
-   npm run dev
-   ```
-
-Open [http://localhost:3000](http://localhost:3000) for local testing.
-
-## 📄 License
-Private project for Kuriftu Resort.
+Before presenting this as a working integration, test a guest request from submission through its appearance in the staff dashboard. The repository does not establish any live deployment at a resort.
